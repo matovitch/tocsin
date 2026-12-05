@@ -28,4 +28,4 @@ jobs:
         if: github.event_name == 'push' && github.ref == 'refs/heads/main'
         run: |
           PACKAGE_PATH=$(ls output/noarch/tocsin-*.conda | head -n 1)
-          pixi run rattler-build upload prefix "$PACKAGE_PATH" --channel matovitch/tocsin
+          pixi run rattler-build upload prefix "$PACKAGE_PATH" --channel matovitch/tocsin --skip-existing
