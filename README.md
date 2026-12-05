@@ -101,6 +101,6 @@ A conda package is built with `rattler-build` (`pixi run test` builds and tests
 it). After the `tocsin` channel exists on prefix.dev:
 
 ```bash
-pixi workspace channel add https://prefix.dev/tocsin
+pixi workspace channel add https://prefix.dev/matovitch/tocsin
 pixi add tocsin
 ```

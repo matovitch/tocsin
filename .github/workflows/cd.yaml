@@ -28,4 +28,4 @@ jobs:
         run: |
           PACKAGE_PATH=$(ls output/noarch/tocsin-*.conda | head -n 1)
           pixi run rattler-build auth login prefix.dev --token "$MATOVITCH_PREFIX_DEV_API_KEY"
-          pixi run rattler-build upload prefix "$PACKAGE_PATH" --channel tocsin
+          pixi run rattler-build upload prefix "$PACKAGE_PATH" --channel matovitch/tocsin
