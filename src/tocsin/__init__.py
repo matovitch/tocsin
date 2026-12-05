@@ -13,18 +13,18 @@ import urllib.parse
 import urllib.request
 from pathlib import Path
 
-__all__ = ["Nudge", "Results", "configure", "load", "pushover", "send", "verify", "webhook"]
+__all__ = ["Tocsin", "Results", "configure", "load", "pushover", "send", "verify", "webhook"]
 __version__ = "0.1.0"
 
-log = logging.getLogger("nudge")
+log = logging.getLogger("tocsin")
 
 PUSHOVER_URL = "https://api.pushover.net/1/messages.json"
 TIMEOUT = 8
 _ENV = {
     ("pushover", "token"): "PUSHOVER_TOKEN",
     ("pushover", "user"): "PUSHOVER_USER",
-    ("webhook", "url"): "NUDGE_WEBHOOK_URL",
-    ("webhook", "secret"): "NUDGE_WEBHOOK_SECRET",
+    ("webhook", "url"): "TOCSIN_WEBHOOK_URL",
+    ("webhook", "secret"): "TOCSIN_WEBHOOK_SECRET",
 }
 
 
@@ -118,11 +118,11 @@ def _backends(cfg: dict) -> list:
     if push.get("token") and push.get("user"):
         out.append(pushover(push["token"], push["user"], **({"url": push["url"]} if push.get("url") else {})))
     elif push.get("token") or push.get("user"):
-        log.warning("nudge: incomplete [pushover] config, skipping")
+        log.warning("tocsin: incomplete [pushover] config, skipping")
     if hook.get("url") and hook.get("secret"):
         out.append(webhook(hook["url"], hook["secret"]))
     elif hook.get("url") or hook.get("secret"):
-        log.warning("nudge: incomplete [webhook] config, skipping")
+        log.warning("tocsin: incomplete [webhook] config, skipping")
     return out
 
 
@@ -144,15 +144,15 @@ def _merge(base: dict, overlay: dict) -> dict:
 def _find_config(path: str | os.PathLike | None = None) -> Path | None:
     if path is not None:
         return Path(path)
-    if env := os.environ.get("NUDGE_CONFIG"):
+    if env := os.environ.get("TOCSIN_CONFIG"):
         return Path(env)
-    for candidate in (Path("secrets.toml"), Path.home() / ".config" / "nudge.toml"):
+    for candidate in (Path("secrets.toml"), Path.home() / ".config" / "tocsin.toml"):
         if candidate.is_file():
             return candidate
     return None
 
 
-class Nudge:
+class Tocsin:
     """A set of notification backends that share one :meth:`send`."""
 
     def __init__(self, *backends, source: str | None = None):
@@ -160,16 +160,16 @@ class Nudge:
         self.source = source
 
     @classmethod
-    def from_toml(cls, path: str | os.PathLike, *, source: str | None = None) -> Nudge:
+    def from_toml(cls, path: str | os.PathLike, *, source: str | None = None) -> Tocsin:
         with open(path, "rb") as fh:
-            return cls(*_backends(tomllib.load(fh)), source=source or os.environ.get("NUDGE_SOURCE"))
+            return cls(*_backends(tomllib.load(fh)), source=source or os.environ.get("TOCSIN_SOURCE"))
 
     @classmethod
-    def from_env(cls, *, source: str | None = None) -> Nudge:
-        return cls(*_backends(_from_env()), source=source or os.environ.get("NUDGE_SOURCE"))
+    def from_env(cls, *, source: str | None = None) -> Tocsin:
+        return cls(*_backends(_from_env()), source=source or os.environ.get("TOCSIN_SOURCE"))
 
     @classmethod
-    def load(cls, path: str | os.PathLike | None = None, *, source: str | None = None) -> Nudge:
+    def load(cls, path: str | os.PathLike | None = None, *, source: str | None = None) -> Tocsin:
         """Build from a TOML file (if found) with environment values overlaid."""
         cfg: dict = {}
         if file := _find_config(path):
@@ -177,8 +177,8 @@ class Nudge:
                 with open(file, "rb") as fh:
                     cfg = tomllib.load(fh)
             except Exception as exc:
-                log.warning("nudge: could not read %s: %s", file, exc)
-        return cls(*_backends(_merge(cfg, _from_env())), source=source or os.environ.get("NUDGE_SOURCE"))
+                log.warning("tocsin: could not read %s: %s", file, exc)
+        return cls(*_backends(_merge(cfg, _from_env())), source=source or os.environ.get("TOCSIN_SOURCE"))
 
     def send(
         self,
@@ -214,32 +214,32 @@ class Nudge:
             except Exception as exc:
                 error = f"HTTP {exc.code}" if isinstance(exc, urllib.error.HTTPError) else (str(exc) or type(exc).__name__)
                 results[name] = error
-                log.warning("nudge: %s failed: %s", name, error)
+                log.warning("tocsin: %s failed: %s", name, error)
             else:
                 results[name] = None
         return results
 
 
-_default: Nudge | None = None
+_default: Tocsin | None = None
 
 
-def configure(nudge: Nudge | None = None) -> Nudge | None:
+def configure(tocsin: Tocsin | None = None) -> Tocsin | None:
     """Set or clear the process-wide default used by :func:`send`."""
     global _default
-    _default = nudge
+    _default = tocsin
     return _default
 
 
-def load(path: str | os.PathLike | None = None, *, source: str | None = None) -> Nudge:
+def load(path: str | os.PathLike | None = None, *, source: str | None = None) -> Tocsin:
     """Load config and set it as the default for :func:`send`."""
     global _default
-    _default = Nudge.load(path, source=source)
+    _default = Tocsin.load(path, source=source)
     return _default
 
 
 def send(title: str, message: str, **kwargs) -> Results:
-    """Send with the default config (see :meth:`Nudge.load`)."""
+    """Send with the default config (see :meth:`Tocsin.load`)."""
     global _default
     if _default is None:
-        _default = Nudge.load()
+        _default = Tocsin.load()
     return _default.send(title, message, **kwargs)

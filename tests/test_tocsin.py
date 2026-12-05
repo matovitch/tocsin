@@ -1,4 +1,4 @@
-"""Tests for nudge. Uses a local HTTP server; no real network."""
+"""Tests for tocsin. Uses a local HTTP server; no real network."""
 
 from __future__ import annotations
 
@@ -11,8 +11,8 @@ from http.server import BaseHTTPRequestHandler, HTTPServer
 from pathlib import Path
 from tempfile import TemporaryDirectory
 
-import nudge
-from nudge.__main__ import main
+import tocsin
+from tocsin.__main__ import main
 
 
 class MockServer:
@@ -62,14 +62,14 @@ class IsolatedTest(unittest.TestCase):
         os.chdir(self._tmp.name)
         os.environ["HOME"] = self._tmp.name
         for key in list(os.environ):
-            if key.startswith(("PUSHOVER_", "NUDGE_")):
+            if key.startswith(("PUSHOVER_", "TOCSIN_")):
                 del os.environ[key]
-        nudge.configure(None)
+        tocsin.configure(None)
         self.server = MockServer()
 
     def tearDown(self):
         self.server.close()
-        nudge.configure(None)
+        tocsin.configure(None)
         os.chdir(self._cwd)
         os.environ.clear()
         os.environ.update(self._env)
@@ -83,16 +83,16 @@ class IsolatedTest(unittest.TestCase):
 
 class TestSend(IsolatedTest):
     def test_no_config_is_silent_success(self):
-        results = nudge.send("t", "m")
+        results = tocsin.send("t", "m")
         self.assertEqual(results, {})
         self.assertTrue(results.ok)
         self.assertEqual(self.server.requests, [])
 
     def test_pushover_and_webhook(self):
         hook = f"{self.server.url}/hook"
-        n = nudge.Nudge(
-            nudge.pushover("tok", "usr", url=f"{self.server.url}/1/messages.json"),
-            nudge.webhook(hook, "s3cret"),
+        n = tocsin.Tocsin(
+            tocsin.pushover("tok", "usr", url=f"{self.server.url}/1/messages.json"),
+            tocsin.webhook(hook, "s3cret"),
             source="lpap",
         )
         results = n.send(
@@ -120,7 +120,7 @@ class TestSend(IsolatedTest):
         posted = self.server.requests[1]
         self.assertEqual(posted["path"], "/hook")
         self.assertTrue(
-            nudge.verify(posted["body"], posted["headers"].get("x-signature"), "s3cret")
+            tocsin.verify(posted["body"], posted["headers"].get("x-signature"), "s3cret")
         )
         payload = json.loads(posted["body"])
         self.assertEqual(payload["title"], "s8 done")
@@ -132,7 +132,7 @@ class TestSend(IsolatedTest):
         self.assertTrue(payload["ts"].endswith("Z"))
 
     def test_emergency_priority_sets_retry_expire(self):
-        n = nudge.Nudge(nudge.pushover("t", "u", url=f"{self.server.url}/p"))
+        n = tocsin.Tocsin(tocsin.pushover("t", "u", url=f"{self.server.url}/p"))
         self.assertTrue(n.send("t", "m", priority=2).ok)
         form = urllib.parse.parse_qs(self.server.requests[0]["body"].decode())
         self.assertEqual(form["retry"], ["60"])
@@ -141,10 +141,10 @@ class TestSend(IsolatedTest):
     def test_verify_rejects_bad_signatures(self):
         body = b'{"title":"x"}'
         sig = "sha256=" + __import__("hmac").new(b"s3cret", body, "sha256").hexdigest()
-        self.assertTrue(nudge.verify(body, sig, "s3cret"))
-        self.assertFalse(nudge.verify(body, sig, "wrong"))
-        self.assertFalse(nudge.verify(body, None, "s3cret"))
-        self.assertFalse(nudge.verify(body, "not-a-sig", "s3cret"))
+        self.assertTrue(tocsin.verify(body, sig, "s3cret"))
+        self.assertFalse(tocsin.verify(body, sig, "wrong"))
+        self.assertFalse(tocsin.verify(body, None, "s3cret"))
+        self.assertFalse(tocsin.verify(body, "not-a-sig", "s3cret"))
 
 
 class TestConfig(IsolatedTest):
@@ -165,7 +165,7 @@ url = "{self.server.url}/hook"
 secret = "s3cret"
 """,
         )
-        n = nudge.Nudge.from_toml(path)
+        n = tocsin.Tocsin.from_toml(path)
         self.assertTrue(n.send("t", "m").ok)
         self.assertEqual([r["path"] for r in self.server.requests], ["/p", "/hook"])
 
@@ -174,16 +174,16 @@ secret = "s3cret"
             {
                 "PUSHOVER_TOKEN": "tok",
                 "PUSHOVER_USER": "usr",
-                "NUDGE_WEBHOOK_URL": f"{self.server.url}/hook",
-                "NUDGE_WEBHOOK_SECRET": "s3cret",
-                "NUDGE_SOURCE": "pi",
+                "TOCSIN_WEBHOOK_URL": f"{self.server.url}/hook",
+                "TOCSIN_WEBHOOK_SECRET": "s3cret",
+                "TOCSIN_SOURCE": "pi",
             }
         )
         # from_env has no pushover url override, so only webhook is pointed at the mock.
-        n = nudge.Nudge.from_env()
+        n = tocsin.Tocsin.from_env()
         self.assertEqual(len(n.backends), 2)
         self.assertEqual(n.source, "pi")
-        results = nudge.Nudge(n.backends[1], source=n.source).send("t", "m")
+        results = tocsin.Tocsin(n.backends[1], source=n.source).send("t", "m")
         self.assertTrue(results.ok)
         payload = json.loads(self.server.requests[0]["body"])
         self.assertEqual(payload["source"], "pi")
@@ -199,9 +199,9 @@ url = "{self.server.url}/p"
 """,
         )
         os.environ["PUSHOVER_TOKEN"] = "env-token"
-        os.environ["NUDGE_WEBHOOK_URL"] = f"{self.server.url}/hook"
-        os.environ["NUDGE_WEBHOOK_SECRET"] = "s3cret"
-        n = nudge.Nudge.load(path)
+        os.environ["TOCSIN_WEBHOOK_URL"] = f"{self.server.url}/hook"
+        os.environ["TOCSIN_WEBHOOK_SECRET"] = "s3cret"
+        n = tocsin.Tocsin.load(path)
         self.assertTrue(n.send("t", "m").ok)
         form = urllib.parse.parse_qs(self.server.requests[0]["body"].decode())
         self.assertEqual(form["token"], ["env-token"])
@@ -217,7 +217,7 @@ url = "{self.server.url}/hook"
 secret = "s3cret"
 """,
         )
-        results = nudge.send("t", "m")
+        results = tocsin.send("t", "m")
         self.assertTrue(results.ok)
         self.assertEqual(self.server.requests[0]["path"], "/hook")
 
@@ -232,21 +232,21 @@ url = "{self.server.url}/hook"
 secret = "s3cret"
 """,
         )
-        n = nudge.Nudge.from_toml(path)
+        n = tocsin.Tocsin.from_toml(path)
         self.assertEqual(len(n.backends), 1)
         self.assertTrue(n.send("t", "m").ok)
         self.assertEqual([r["path"] for r in self.server.requests], ["/hook"])
 
     def test_module_configure(self):
-        nudge.configure(nudge.Nudge(nudge.webhook(f"{self.server.url}/hook", "s3cret")))
-        self.assertTrue(nudge.send("t", "m").ok)
+        tocsin.configure(tocsin.Tocsin(tocsin.webhook(f"{self.server.url}/hook", "s3cret")))
+        self.assertTrue(tocsin.send("t", "m").ok)
         self.assertEqual(self.server.requests[0]["path"], "/hook")
 
 
 class TestFailSoft(IsolatedTest):
     def test_http_403_does_not_retry_or_raise(self):
         self.server.statuses = [403]
-        n = nudge.Nudge(nudge.webhook(f"{self.server.url}/hook", "s3cret"))
+        n = tocsin.Tocsin(tocsin.webhook(f"{self.server.url}/hook", "s3cret"))
         results = n.send("t", "m")
         self.assertFalse(results.ok)
         self.assertEqual(results["webhook"], "HTTP 403")
@@ -254,13 +254,13 @@ class TestFailSoft(IsolatedTest):
 
     def test_http_500_is_retried_once(self):
         self.server.statuses = [500, 200]
-        n = nudge.Nudge(nudge.webhook(f"{self.server.url}/hook", "s3cret"))
+        n = tocsin.Tocsin(tocsin.webhook(f"{self.server.url}/hook", "s3cret"))
         results = n.send("t", "m")
         self.assertTrue(results.ok)
         self.assertEqual(len(self.server.requests), 2)
 
     def test_connection_error_does_not_raise(self):
-        n = nudge.Nudge(nudge.webhook("http://127.0.0.1:1/hook", "s3cret"))
+        n = tocsin.Tocsin(tocsin.webhook("http://127.0.0.1:1/hook", "s3cret"))
         results = n.send("t", "m")
         self.assertFalse(results.ok)
         self.assertIsInstance(results["webhook"], str)

@@ -1,0 +1,39 @@
+context:
+  name: tocsin
+  version: "0.1.0"
+
+package:
+  name: ${{ name }}
+  version: ${{ version }}
+
+source:
+  path: .
+
+build:
+  number: 0
+  noarch: python
+  script: python -m pip install . -v
+
+requirements:
+  host:
+    - python >=3.11
+    - pip
+    - setuptools >=69
+  run:
+    - python >=3.11
+
+tests:
+  - python:
+      imports:
+        - tocsin
+  - script:
+      - python -m tocsin --help
+      - python -m unittest discover -s tests -v
+    files:
+      source:
+        - tests/
+
+about:
+  summary: One call, many notification backends.
+  license: MIT
+  license_file: LICENSE

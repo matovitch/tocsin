@@ -1,11 +1,11 @@
-# nudge
+# tocsin
 
 One call, many notification backends. Python 3.11+, standard library only.
 
 ```python
-import nudge
+import tocsin
 
-nudge.send("s8 done", "valA 3.71e-3 @135k", priority=1, data={"step": 135_000})
+tocsin.send("s8 done", "valA 3.71e-3 @135k", priority=1, data={"step": 135_000})
 ```
 
 Every configured backend gets the same message. Backends with no credentials
@@ -13,7 +13,7 @@ are skipped. `send` never raises: it logs a warning and returns a dict
 mapping each backend to `None` on success or an error string on failure.
 
 ```python
-results = nudge.send("s8 done", "valA 3.71e-3 @135k")
+results = tocsin.send("s8 done", "valA 3.71e-3 @135k")
 if not results.ok:
     ...  # results["webhook"] is an error string
 ```
@@ -29,7 +29,7 @@ token = "app-token"
 user  = "user-key"
 
 [webhook]
-url    = "https://example.com/hooks/nudge"
+url    = "https://example.com/hooks/tocsin"
 secret = "signing-secret"
 ```
 
@@ -37,24 +37,24 @@ secret = "signing-secret"
 | --- | --- |
 | Pushover token | `PUSHOVER_TOKEN` |
 | Pushover user | `PUSHOVER_USER` |
-| Webhook URL | `NUDGE_WEBHOOK_URL` |
-| Webhook secret | `NUDGE_WEBHOOK_SECRET` |
-| Config path | `NUDGE_CONFIG` |
-| Default `source` | `NUDGE_SOURCE` |
+| Webhook URL | `TOCSIN_WEBHOOK_URL` |
+| Webhook secret | `TOCSIN_WEBHOOK_SECRET` |
+| Config path | `TOCSIN_CONFIG` |
+| Default `source` | `TOCSIN_SOURCE` |
 
-`nudge.send()` looks for `NUDGE_CONFIG`, then `./secrets.toml`, then
-`~/.config/nudge.toml`, and overlays the environment.
+`tocsin.send()` looks for `TOCSIN_CONFIG`, then `./secrets.toml`, then
+`~/.config/tocsin.toml`, and overlays the environment.
 
 For tests or a second set of credentials:
 
 ```python
-n = nudge.Nudge.from_toml("secrets.toml")
-n = nudge.Nudge.from_env()
+n = tocsin.Tocsin.from_toml("secrets.toml")
+n = tocsin.Tocsin.from_env()
 n.send("title", "message")
 
-n = nudge.Nudge(
-    nudge.pushover(token, user),
-    nudge.webhook(url, secret),
+n = tocsin.Tocsin(
+    tocsin.pushover(token, user),
+    tocsin.webhook(url, secret),
     source="lpap",
 )
 ```
@@ -66,8 +66,8 @@ supplementary link. Priority `2` (emergency) gets Pushover's required
 ## CLI
 
 ```bash
-python -m nudge "s8 done" "valA 3.71e-3 @135k"
-python -m nudge "s8 done" "valA 3.71e-3 @135k" -p 1 -c secrets.toml
+python -m tocsin "s8 done" "valA 3.71e-3 @135k"
+python -m tocsin "s8 done" "valA 3.71e-3 @135k" -p 1 -c secrets.toml
 ```
 
 Exit status is `0` on success, `1` if a backend failed, `2` if nothing was
@@ -80,10 +80,10 @@ with `X-Signature: sha256=<hex>` over the raw body (HMAC-SHA256):
 
 ```python
 import json
-import nudge
+import tocsin
 
 def handle(body: bytes, signature: str, secret: str) -> dict:
-    if not nudge.verify(body, signature, secret):
+    if not tocsin.verify(body, signature, secret):
         raise PermissionError("bad signature")
     return json.loads(body)
 ```
@@ -91,7 +91,16 @@ def handle(body: bytes, signature: str, secret: str) -> dict:
 ## Install
 
 ```bash
-pip install git+https://github.com/USER/nudge.git
-# or, from a local checkout:
+# from a local checkout
 pip install .
+# or, once the GitHub repo exists:
+pip install git+https://github.com/matovitch/tocsin.git
+```
+
+A conda package is built with `rattler-build` (`pixi run test` builds and tests
+it). After the `tocsin` channel exists on prefix.dev:
+
+```bash
+pixi workspace channel add https://prefix.dev/tocsin
+pixi add tocsin
 ```

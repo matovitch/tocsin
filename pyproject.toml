@@ -3,7 +3,7 @@ requires = ["setuptools>=69"]
 build-backend = "setuptools.build_meta"
 
 [project]
-name = "nudge"
+name = "tocsin"
 version = "0.1.0"
 description = "One call, many notification backends."
 readme = "README.md"
@@ -16,7 +16,7 @@ classifiers = [
 ]
 
 [project.scripts]
-nudge = "nudge.__main__:main"
+tocsin = "tocsin.__main__:main"
 
 [tool.setuptools.packages.find]
 where = ["src"]
