@@ -120,7 +120,7 @@ class TestSend(IsolatedTest):
         posted = self.server.requests[1]
         self.assertEqual(posted["path"], "/hook")
         self.assertTrue(
-            tocsin.verify(posted["body"], posted["headers"].get("x-signature"), "s3cret")
+            tocsin.verify(posted["body"], posted["headers"].get("x-hub-signature-256"), "s3cret")
         )
         payload = json.loads(posted["body"])
         self.assertEqual(payload["title"], "s8 done")
