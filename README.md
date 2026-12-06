@@ -76,7 +76,7 @@ configured.
 ## Verifying a webhook
 
 The webhook is a JSON POST of `{title, message, priority, data, source, ts}`
-with `X-Signature: sha256=<hex>` over the raw body (HMAC-SHA256):
+with `X-Hub-Signature-256: sha256=<hex>` over the raw body (HMAC-SHA256):
 
 ```python
 import json

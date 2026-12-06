@@ -14,7 +14,7 @@ import urllib.request
 from pathlib import Path
 
 __all__ = ["Tocsin", "Results", "configure", "load", "pushover", "send", "verify", "webhook"]
-__version__ = "0.1.0"
+__version__ = "0.2.0"
 
 log = logging.getLogger("tocsin")
 
@@ -37,7 +37,7 @@ class Results(dict):
 
 
 def verify(body: bytes, signature: str | None, secret: str) -> bool:
-    """Return True if ``signature`` is a valid ``sha256=<hex>`` HMAC of ``body``."""
+    """Return True if ``signature`` is a valid ``X-Hub-Signature-256`` value (``sha256=<hex>`` HMAC-SHA256 of ``body``)."""
     expected = "sha256=" + hmac.new(secret.encode(), body, "sha256").hexdigest()
     try:
         return hmac.compare_digest(expected, (signature or "").strip())
@@ -106,7 +106,7 @@ def webhook(url: str, secret: str):
         }
         body = json.dumps(payload, separators=(",", ":"), ensure_ascii=False).encode()
         sig = "sha256=" + hmac.new(secret.encode(), body, "sha256").hexdigest()
-        _post(url, body, {"Content-Type": "application/json", "X-Signature": sig})
+        _post(url, body, {"Content-Type": "application/json", "X-Hub-Signature-256": sig})
 
     send.__name__ = "webhook"
     return send
